@@ -9,6 +9,7 @@ import {
   Circle,
   Lightbulb,
   Search,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { KNOWLEDGE_POINTS } from '../data/knowledgeIndex';
 import { BRANCHES, TEACHERS } from '../data/metadata';
@@ -73,6 +74,7 @@ export const KnowledgeReviewModule: React.FC<KnowledgeReviewModuleProps> = ({
   const [onlyUnmastered, setOnlyUnmastered] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [langMode, setLangMode] = useState<'bilingual' | 'en' | 'zh'>('bilingual');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   // Outer list (teachers) open by default; inner list (topics) collapsed by default
   const [expandedTeachers, setExpandedTeachers] =
@@ -85,6 +87,11 @@ export const KnowledgeReviewModule: React.FC<KnowledgeReviewModuleProps> = ({
     () => BRANCHES.filter((b) => b.teacherId === 't5-chu'),
     []
   );
+  const activeFilterCount =
+    (selectedImportance !== 'all' ? 1 : 0) +
+    (selectedType !== '全部' ? 1 : 0) +
+    (selectedDifficulty !== '全部' ? 1 : 0) +
+    (onlyUnmastered ? 1 : 0);
 
   useEffect(() => {
     if (!focusedKnowledgeId) return;
@@ -188,7 +195,7 @@ export const KnowledgeReviewModule: React.FC<KnowledgeReviewModuleProps> = ({
   return (
     <div className="max-w-5xl mx-auto space-y-4">
       {/* Compact Filter Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 space-y-2.5">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3 sm:p-3.5 space-y-2.5">
         <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -196,12 +203,12 @@ export const KnowledgeReviewModule: React.FC<KnowledgeReviewModuleProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="搜索知识点、术语或课件名（如 [i]、*pater、monadic、Transformer）…"
-              className="w-full pl-9 pr-3 py-1.5 text-sm rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+              placeholder="搜索知识点、术语或课件名（如 [i]、*pater、monadic）…"
+              className="w-full pl-9 pr-3 py-2 sm:py-1.5 text-base sm:text-sm rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 shrink-0">
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
               {([
                 ['bilingual', '双语'],
@@ -212,7 +219,7 @@ export const KnowledgeReviewModule: React.FC<KnowledgeReviewModuleProps> = ({
                   key={mode}
                   type="button"
                   onClick={() => setLangMode(mode)}
-                  className={`px-2 py-0.5 rounded-lg text-xs font-medium cursor-pointer ${
+                  className={`px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-lg text-xs font-medium cursor-pointer ${
                     langMode === mode
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -223,7 +230,20 @@ export const KnowledgeReviewModule: React.FC<KnowledgeReviewModuleProps> = ({
               ))}
             </div>
 
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen((v) => !v)}
+              className={`sm:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
+                mobileFiltersOpen || activeFilterCount > 0
+                  ? 'bg-indigo-50 border-indigo-300 text-indigo-900'
+                  : 'bg-slate-50 border-slate-200 text-slate-700'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>筛选{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+            </button>
+
+            <label className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200">
               <input
                 type="checkbox"
                 checked={onlyUnmastered}
@@ -235,78 +255,123 @@ export const KnowledgeReviewModule: React.FC<KnowledgeReviewModuleProps> = ({
           </div>
         </div>
 
-        <ImportanceLegendBar
-          selectedTier={selectedImportance}
-          onSelectTier={setSelectedImportance}
-        />
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1.5 border-t border-slate-100 text-xs">
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="text-slate-500 mr-1">教师:</span>
+        {/* Mobile Quick Teacher Pill Strip */}
+        <div className="sm:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button
+            type="button"
+            onClick={() => setSelectedTeacher('all')}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer ${
+              selectedTeacher === 'all'
+                ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                : 'bg-slate-50 text-slate-700 border-slate-200'
+            }`}
+          >
+            全部教师
+          </button>
+          {TEACHERS.map((t) => (
             <button
+              key={t.id}
               type="button"
-              onClick={() => setSelectedTeacher('all')}
-              className={`px-2 py-0.5 rounded-md border cursor-pointer ${
-                selectedTeacher === 'all'
+              onClick={() => {
+                setSelectedTeacher(t.id);
+                setExpandedTeachers((prev) => ({ ...prev, [t.id]: true }));
+              }}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer ${
+                selectedTeacher === t.id
                   ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                  : 'bg-slate-50 text-slate-700 border-slate-200'
               }`}
             >
-              全部
+              {t.code}
             </button>
-            {TEACHERS.map((t) => (
+          ))}
+        </div>
+
+        {/* Detailed Filters (always visible on desktop, collapsible on mobile) */}
+        <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} sm:block space-y-2.5 pt-1 sm:pt-0`}>
+          <label className="sm:hidden inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200">
+            <input
+              type="checkbox"
+              checked={onlyUnmastered}
+              onChange={(e) => setOnlyUnmastered(e.target.checked)}
+              className="rounded border-slate-300 text-indigo-700 focus:ring-indigo-500"
+            />
+            仅看未掌握考点
+          </label>
+
+          <ImportanceLegendBar
+            selectedTier={selectedImportance}
+            onSelectTier={setSelectedImportance}
+          />
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 border-t border-slate-100 text-xs">
+            <div className="hidden sm:flex flex-wrap items-center gap-1">
+              <span className="text-slate-500 mr-1">教师:</span>
               <button
-                key={t.id}
                 type="button"
-                onClick={() => {
-                  setSelectedTeacher(t.id);
-                  setExpandedTeachers((prev) => ({ ...prev, [t.id]: true }));
-                }}
+                onClick={() => setSelectedTeacher('all')}
                 className={`px-2 py-0.5 rounded-md border cursor-pointer ${
-                  selectedTeacher === t.id
+                  selectedTeacher === 'all'
                     ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
                     : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
                 }`}
               >
-                {t.code}
+                全部
               </button>
-            ))}
-          </div>
+              {TEACHERS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedTeacher(t.id);
+                    setExpandedTeachers((prev) => ({ ...prev, [t.id]: true }));
+                  }}
+                  className={`px-2 py-0.5 rounded-md border cursor-pointer ${
+                    selectedTeacher === t.id
+                      ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                      : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {t.code}
+                </button>
+              ))}
+            </div>
 
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="text-slate-500 mr-1">题型:</span>
-            {EXAM_TYPES.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setSelectedType(t)}
-                className={`px-2 py-0.5 rounded-md border cursor-pointer ${
-                  selectedType === t
-                    ? 'bg-indigo-900 text-white border-indigo-900'
-                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-slate-500 mr-1">题型:</span>
+              {EXAM_TYPES.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setSelectedType(t)}
+                  className={`px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-md border cursor-pointer ${
+                    selectedType === t
+                      ? 'bg-indigo-900 text-white border-indigo-900'
+                      : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
 
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="text-slate-500 mr-1">难度:</span>
-            {DIFFICULTIES.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setSelectedDifficulty(d)}
-                className={`px-2 py-0.5 rounded-md border cursor-pointer ${
-                  selectedDifficulty === d
-                    ? 'bg-slate-800 text-white border-slate-800'
-                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                {d}
-              </button>
-            ))}
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-slate-500 mr-1">难度:</span>
+              {DIFFICULTIES.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setSelectedDifficulty(d)}
+                  className={`px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-md border cursor-pointer ${
+                    selectedDifficulty === d
+                      ? 'bg-slate-800 text-white border-slate-800'
+                      : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -363,7 +428,7 @@ export const KnowledgeReviewModule: React.FC<KnowledgeReviewModuleProps> = ({
                   type="button"
                   aria-expanded={teacherOpen}
                   onClick={() => toggleTeacher(teacher.id)}
-                  className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-slate-50/90 hover:bg-slate-100/80 transition-colors text-left cursor-pointer"
+                  className="w-full px-3.5 sm:px-5 py-3 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 bg-slate-50/90 hover:bg-slate-100/80 transition-colors text-left cursor-pointer"
                 >
                   <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                     <ChevronDown
@@ -372,7 +437,7 @@ export const KnowledgeReviewModule: React.FC<KnowledgeReviewModuleProps> = ({
                       }`}
                     />
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <span
                           className={`px-2 py-0.5 rounded-md text-xs font-bold ${teacher.badgeClass}`}
                         >
@@ -384,11 +449,11 @@ export const KnowledgeReviewModule: React.FC<KnowledgeReviewModuleProps> = ({
                             : teacher.nameZh}
                         </h2>
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">{teacher.examRule}</p>
+                      <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{teacher.examRule}</p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0 text-xs font-mono">
+                  <div className="flex items-center gap-2 shrink-0 text-xs font-mono pl-7 sm:pl-0">
                     <span
                       className={`px-2 py-0.5 rounded-md font-semibold ${
                         masteredCount === totalCount
@@ -495,12 +560,12 @@ const KnowledgeAccordionRow: React.FC<KnowledgeAccordionRowProps> = ({
       className={`rounded-xl border transition-colors scroll-mt-24 overflow-hidden ${getImportanceCardClass(kp.importance)}`}
     >
       {/* Collapsed Title Bar (click to slide open/close) */}
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+      <div className="flex items-center justify-between gap-2 px-3 py-3 sm:px-3.5 sm:py-2.5 min-h-[48px]">
         <button
           type="button"
           aria-expanded={isOpen}
           onClick={onToggle}
-          className="flex-1 flex items-start sm:items-center gap-2.5 text-left min-w-0 cursor-pointer"
+          className="flex-1 flex items-start sm:items-center gap-2 sm:gap-2.5 text-left min-w-0 cursor-pointer"
         >
           <ChevronRight
             className={`w-4 h-4 text-slate-600 shrink-0 mt-1 sm:mt-0 transition-transform duration-200 ${
@@ -511,9 +576,9 @@ const KnowledgeAccordionRow: React.FC<KnowledgeAccordionRowProps> = ({
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <ImportanceBadge tier={kp.importance} sourceLabel={kp.sourceLabel} />
-              <span className="text-sm font-bold text-slate-900">{kp.titleZh}</span>
+              <span className="text-sm font-bold text-slate-900 break-words">{kp.titleZh}</span>
             </div>
-            <div className="text-xs font-academic italic text-slate-600 truncate mt-0.5">
+            <div className="text-xs font-academic italic text-slate-600 line-clamp-2 sm:truncate break-words mt-0.5">
               {kp.titleEn}
             </div>
           </div>
@@ -559,7 +624,7 @@ const KnowledgeAccordionRow: React.FC<KnowledgeAccordionRowProps> = ({
         }`}
       >
         <div className="overflow-hidden">
-          <div className="border-t border-slate-200/80 bg-white/95 p-4 space-y-3.5">
+          <div className="border-t border-slate-200/80 bg-white/95 p-3 sm:p-4 space-y-3.5">
             {/* Mobile badges */}
             <div className="flex sm:hidden flex-wrap items-center gap-1">
               {kp.examTypes.map((et) => (
@@ -590,13 +655,13 @@ const KnowledgeAccordionRow: React.FC<KnowledgeAccordionRowProps> = ({
                   </div>
 
                   {langMode !== 'zh' && (
-                    <p className="text-sm text-slate-800 font-academic leading-relaxed bg-slate-50/90 px-3 py-2 rounded-lg border border-slate-100">
+                    <p className="text-sm text-slate-800 font-academic leading-relaxed break-words bg-slate-50/90 px-3 py-2 rounded-lg border border-slate-100">
                       {item.en}
                     </p>
                   )}
 
                   {langMode !== 'en' && (
-                    <p className="text-sm text-slate-700 leading-relaxed px-0.5">
+                    <p className="text-sm text-slate-700 leading-relaxed break-words px-0.5">
                       {item.zh}
                     </p>
                   )}
@@ -606,8 +671,12 @@ const KnowledgeAccordionRow: React.FC<KnowledgeAccordionRowProps> = ({
 
             {/* Comparison Table */}
             {kp.comparisonTable && (
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <div>
+                <div className="sm:hidden text-[11px] text-slate-400 text-right mb-1">
+                  ← 左右滑动查看完整对比表 →
+                </div>
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full min-w-[460px] sm:min-w-0 text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="bg-slate-100 text-slate-800 border-b border-slate-200">
                       {kp.comparisonTable.headers.map((h, i) => (
@@ -634,6 +703,7 @@ const KnowledgeAccordionRow: React.FC<KnowledgeAccordionRowProps> = ({
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
 
@@ -672,13 +742,13 @@ const KnowledgeAccordionRow: React.FC<KnowledgeAccordionRowProps> = ({
               </div>
 
               {kp.relatedQuestionIds.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 shrink-0">
+                <div className="flex flex-wrap gap-1.5 shrink-0 w-full sm:w-auto">
                   {kp.relatedQuestionIds.map((qid, idx) => (
                     <button
                       key={qid}
                       type="button"
                       onClick={() => onJumpToQuestion(qid)}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#1E3A5F] hover:bg-indigo-900 text-white text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1 w-full sm:w-auto px-3 py-2.5 sm:py-2 rounded-xl bg-[#1E3A5F] hover:bg-indigo-900 text-white text-xs font-semibold cursor-pointer"
                     >
                       <span>
                         去做对应模拟题{kp.relatedQuestionIds.length > 1 ? ` #${idx + 1}` : ''}

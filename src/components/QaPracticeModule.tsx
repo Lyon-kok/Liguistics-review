@@ -11,8 +11,10 @@ import {
   ClipboardList,
   Eraser,
   FileCheck2,
+  LayoutGrid,
   Shuffle,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { BRANCHES, IMPORTANCE_META, TEACHERS } from '../data/metadata';
 import { PRACTICE_QUESTIONS } from '../data/questions';
@@ -104,6 +106,13 @@ export const QaPracticeModule: React.FC<QaPracticeModuleProps> = ({
   const [mockPicks, setMockPicks] =
     useState<Record<TeacherId, [string, string]>>(DEFAULT_MOCK_PICKS);
   const [showCustomPicker, setShowCustomPicker] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+
+  const activeFilterCount =
+    (selectedImportance !== 'all' ? 1 : 0) +
+    (selectedType !== '全部' ? 1 : 0) +
+    (selectedDifficulty !== '全部' ? 1 : 0);
 
   const teacherMap = useMemo(() => new Map(TEACHERS.map((t) => [t.id, t])), []);
   const branchMap = useMemo(() => new Map(BRANCHES.map((b) => [b.id, b])), []);
@@ -268,47 +277,330 @@ export const QaPracticeModule: React.FC<QaPracticeModuleProps> = ({
       .reduce((s, r) => s + r.weight, 0);
   };
 
+  const selectQuestion = (questionId: string, closeSheet = false) => {
+    setCurrentActiveId(questionId);
+    if (closeSheet) {
+      setMobileSheetOpen(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const renderNavigatorContent = (isMobileSheet: boolean) => {
+    if (!activeQuestion) return null;
+    if (mode === 'topic') {
+      return (
+        <div className="space-y-3.5">
+          {!isMobileSheet && (
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">题库答题卡</h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  当前筛选 {filteredTopicQuestions.length} 题 · 已自评 {topicCompletedCount} 题
+                </p>
+              </div>
+              <span className="text-xs font-mono font-bold text-indigo-900 bg-indigo-50 px-2 py-1 rounded-lg">
+                {filteredTopicQuestions.length > 0
+                  ? `${Math.round((topicCompletedCount / filteredTopicQuestions.length) * 100)}%`
+                  : '0%'}
+              </span>
+            </div>
+          )}
+
+          {/* Teacher-grouped numbered tiles */}
+          <div className={`space-y-3 ${isMobileSheet ? '' : 'max-h-[54vh] overflow-y-auto pr-1'}`}>
+            {topicNavigatorGroups.map(({ teacher, items }) => (
+              <div key={teacher.id} className="space-y-1.5">
+                <div className="text-[11px] font-bold text-slate-600 flex items-center justify-between">
+                  <span>{teacher.nameZh}</span>
+                  <span className="font-mono text-slate-400">{items.length}题</span>
+                </div>
+                <div className="grid grid-cols-5 gap-2 sm:gap-1.5">
+                  {items.map(({ question: q, num }) => {
+                    const isActive = q.id === activeQuestion.id;
+                    const isDone = completedSet.has(q.id);
+                    const hasDraft = (drafts[q.id] ?? '').trim().length > 0;
+                    const dotCls = IMPORTANCE_META[q.importance].dotClass;
+
+                    let btnCls =
+                      q.importance === 'core'
+                        ? 'bg-rose-50/70 text-slate-800 border-rose-200 hover:border-rose-400'
+                        : q.importance === 'high'
+                          ? 'bg-sky-50/70 text-slate-800 border-sky-200 hover:border-sky-400'
+                          : 'bg-white text-slate-800 border-slate-200 hover:border-slate-400';
+
+                    if (isActive) {
+                      btnCls =
+                        'bg-[#1E3A5F] text-white border-[#1E3A5F] ring-2 ring-indigo-300 font-bold';
+                    } else if (isDone) {
+                      btnCls =
+                        'bg-emerald-50 text-emerald-800 border-emerald-300 hover:border-emerald-500 font-semibold';
+                    } else if (hasDraft) {
+                      btnCls =
+                        'bg-amber-50 text-amber-800 border-amber-300 hover:border-amber-500 font-semibold';
+                    }
+
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => selectQuestion(q.id, isMobileSheet)}
+                        title={`${q.promptZh} (${q.suggestedScore}分)`}
+                        className={`relative h-10 sm:h-9 rounded-lg border text-xs font-mono transition-all cursor-pointer flex items-center justify-center ${btnCls}`}
+                      >
+                        <span>{num}</span>
+                        <span
+                          className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${
+                            isActive ? 'bg-white' : dotCls
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Legend */}
+          <div className="pt-2.5 border-t border-slate-100 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-slate-500">
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded bg-[#1E3A5F]" /> 当前题
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded bg-emerald-100 border border-emerald-400" />{' '}
+              已自评
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded bg-amber-100 border border-amber-400" />{' '}
+              有草稿
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" /> 核心必背
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-600" /> 课件高频
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-3.5">
+        {!isMobileSheet && (
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">模拟卷 10 题答题卡</h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                总分 {mockMaxScore} 分 · 已自评 {mockEarnedScore} 分
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-bold text-slate-700 flex items-center justify-between">
+              <span>I. 简答题 ({mockBriefQuestions.length} 题)</span>
+              <span className="font-mono text-slate-500">
+                {mockBriefQuestions.reduce((s, q) => s + q.suggestedScore, 0)}分
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              {mockBriefQuestions.map((q, idx) => {
+                const isActive = q.id === activeQuestion.id;
+                const isDone = completedSet.has(q.id);
+                const score = getRubricScore(q);
+                return (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={() => selectQuestion(q.id, isMobileSheet)}
+                    className={`w-full px-2.5 py-2.5 sm:py-2 rounded-xl border text-left text-xs transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                      isActive
+                        ? 'bg-[#1E3A5F] text-white border-[#1E3A5F] shadow-xs'
+                        : getImportanceCardClass(q.importance)
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`font-mono font-bold px-1.5 py-0.5 rounded text-[11px] shrink-0 ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : 'bg-slate-900 text-white'
+                        }`}
+                      >
+                        I.{idx + 1}
+                      </span>
+                      <span className="truncate font-medium">
+                        {teacherMap.get(q.teacherId)?.code} · {q.promptZh}
+                      </span>
+                    </div>
+                    <span
+                      className={`text-[11px] font-mono shrink-0 ${
+                        isActive
+                          ? 'text-slate-100'
+                          : isDone
+                            ? 'text-emerald-700 font-semibold'
+                            : 'text-slate-500'
+                      }`}
+                    >
+                      {isDone ? `${score}/${q.suggestedScore}` : `${q.suggestedScore}分`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-bold text-indigo-900 flex items-center justify-between">
+              <span>II. 论述题 ({mockDetailedQuestions.length} 题)</span>
+              <span className="font-mono text-slate-500">
+                {mockDetailedQuestions.reduce((s, q) => s + q.suggestedScore, 0)}分
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              {mockDetailedQuestions.map((q, idx) => {
+                const isActive = q.id === activeQuestion.id;
+                const isDone = completedSet.has(q.id);
+                const score = getRubricScore(q);
+                return (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={() => selectQuestion(q.id, isMobileSheet)}
+                    className={`w-full px-2.5 py-2.5 sm:py-2 rounded-xl border text-left text-xs transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                      isActive
+                        ? 'bg-[#1E3A5F] text-white border-[#1E3A5F] shadow-xs'
+                        : getImportanceCardClass(q.importance)
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`font-mono font-bold px-1.5 py-0.5 rounded text-[11px] shrink-0 ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : 'bg-slate-900 text-white'
+                        }`}
+                      >
+                        II.{idx + 1}
+                      </span>
+                      <span className="truncate font-medium">
+                        {teacherMap.get(q.teacherId)?.code} · {q.promptZh}
+                      </span>
+                    </div>
+                    <span
+                      className={`text-[11px] font-mono shrink-0 ${
+                        isActive
+                          ? 'text-slate-100'
+                          : isDone
+                            ? 'text-emerald-700 font-semibold'
+                            : 'text-slate-500'
+                      }`}
+                    >
+                      {isDone ? `${score}/${q.suggestedScore}` : `${q.suggestedScore}分`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-4">
       {/* Mode Switcher */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3 sm:p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-3">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto">
           <button
             type="button"
             onClick={() => setMode('topic')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               mode === 'topic'
                 ? 'bg-[#1E3A5F] text-white shadow-xs'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
             }`}
           >
-            <ClipboardList className="w-4 h-4" />
-            <span>分专题候选大题库（{PRACTICE_QUESTIONS.length} 题）</span>
+            <ClipboardList className="w-4 h-4 shrink-0" />
+            <span className="sm:hidden">分专题题库 ({PRACTICE_QUESTIONS.length})</span>
+            <span className="hidden sm:inline">分专题候选大题库（{PRACTICE_QUESTIONS.length} 题）</span>
           </button>
 
           <button
             type="button"
             onClick={() => setMode('mock')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               mode === 'mock'
                 ? 'bg-[#1E3A5F] text-white shadow-xs'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
             }`}
           >
-            <FileCheck2 className="w-4 h-4" />
-            <span>期末 10 题模拟组卷（5师各抽2题）</span>
+            <FileCheck2 className="w-4 h-4 shrink-0" />
+            <span className="sm:hidden">10题模拟组卷</span>
+            <span className="hidden sm:inline">期末 10 题模拟组卷（5师各抽2题）</span>
           </button>
         </div>
 
-        <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-medium self-start md:self-auto">
+        <span className="hidden sm:inline-block px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-medium self-start md:self-auto">
           全库已自评：{completedIds.length} / {PRACTICE_QUESTIONS.length} 题
         </span>
       </div>
 
       {/* Mode-Specific Top Bar */}
       {mode === 'topic' ? (
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 space-y-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3 sm:p-3.5 space-y-2.5 text-xs">
+          {/* Mobile Quick Teacher Strip + Filter Toggle */}
+          <div className="sm:hidden flex items-center gap-2">
+            <div className="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setSelectedTeacher('all')}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer ${
+                  selectedTeacher === 'all'
+                    ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                    : 'bg-slate-50 text-slate-700 border-slate-200'
+                }`}
+              >
+                全部 ({PRACTICE_QUESTIONS.length})
+              </button>
+              {TEACHERS.map((t) => {
+                const count = PRACTICE_QUESTIONS.filter((q) => q.teacherId === t.id).length;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setSelectedTeacher(t.id)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer ${
+                      selectedTeacher === t.id
+                        ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {t.code} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen((v) => !v)}
+              className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
+                mobileFiltersOpen || activeFilterCount > 0
+                  ? 'bg-indigo-50 border-indigo-300 text-indigo-900'
+                  : 'bg-slate-50 border-slate-200 text-slate-700'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>筛选{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+            </button>
+          </div>
+
+          <div className="hidden sm:flex flex-wrap items-center gap-1.5">
             <span className="text-slate-500 font-medium mr-1">教师：</span>
             <button
               type="button"
@@ -340,46 +632,48 @@ export const QaPracticeModule: React.FC<QaPracticeModuleProps> = ({
             })}
           </div>
 
-          <ImportanceLegendBar
-            selectedTier={selectedImportance}
-            onSelectTier={setSelectedImportance}
-          />
+          <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} sm:block space-y-2.5`}>
+            <ImportanceLegendBar
+              selectedTier={selectedImportance}
+              onSelectTier={setSelectedImportance}
+            />
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-1.5 border-t border-slate-100">
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="text-slate-500 font-medium mr-1">题型：</span>
-              {EXAM_TYPES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setSelectedType(t)}
-                  className={`px-2 py-0.5 rounded-md border cursor-pointer ${
-                    selectedType === t
-                      ? 'bg-indigo-900 text-white border-indigo-900'
-                      : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 border-t border-slate-100">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="text-slate-500 font-medium mr-1">题型：</span>
+                {EXAM_TYPES.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setSelectedType(t)}
+                    className={`px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-md border cursor-pointer ${
+                      selectedType === t
+                        ? 'bg-indigo-900 text-white border-indigo-900'
+                        : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
 
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="text-slate-500 font-medium mr-1">难度：</span>
-              {DIFFICULTIES.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setSelectedDifficulty(d)}
-                  className={`px-2 py-0.5 rounded-md border cursor-pointer ${
-                    selectedDifficulty === d
-                      ? 'bg-slate-800 text-white border-slate-800'
-                      : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  {d}
-                </button>
-              ))}
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="text-slate-500 font-medium mr-1">难度：</span>
+                {DIFFICULTIES.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setSelectedDifficulty(d)}
+                    className={`px-2.5 sm:px-2 py-1 sm:py-0.5 rounded-md border cursor-pointer ${
+                      selectedDifficulty === d
+                        ? 'bg-slate-800 text-white border-slate-800'
+                        : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    {d}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -493,9 +787,32 @@ export const QaPracticeModule: React.FC<QaPracticeModuleProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+          {/* Mobile Progress & Answer Sheet Trigger Bar */}
+          <div className="lg:hidden bg-white rounded-2xl border border-slate-200/90 shadow-xs px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-slate-900 font-mono">
+                {activeLabel}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                {mode === 'topic'
+                  ? `当前筛选已自评 ${topicCompletedCount} / ${filteredTopicQuestions.length} 题`
+                  : `模拟卷自评 ${mockEarnedScore} / ${mockMaxScore} 分`}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setMobileSheetOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs font-semibold shrink-0 cursor-pointer"
+            >
+              <LayoutGrid className="w-4 h-4" />
+              <span>打开答题卡</span>
+            </button>
+          </div>
+
           {/* Left Column: Active Question Workspace */}
-          <div className="lg:col-span-8">
+          <div className="lg:col-span-8 min-w-0">
             <ActiveQuestionCard
               indexLabel={activeLabel}
               question={activeQuestion}
@@ -508,239 +825,71 @@ export const QaPracticeModule: React.FC<QaPracticeModuleProps> = ({
               onToggleRubricItem={(rid) => onToggleRubricItem(activeQuestion.id, rid)}
               onMarkCompleted={(val) => onMarkCompleted(activeQuestion.id, val)}
               onJumpToKnowledge={onJumpToKnowledge}
+              onOpenMobileSheet={() => setMobileSheetOpen(true)}
               hasPrev={currentIndex > 0}
               hasNext={currentIndex >= 0 && currentIndex < currentList.length - 1}
               onPrev={() => {
                 if (currentIndex > 0) {
                   setCurrentActiveId(currentList[currentIndex - 1].id);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }
               }}
               onNext={() => {
                 if (currentIndex >= 0 && currentIndex < currentList.length - 1) {
                   setCurrentActiveId(currentList[currentIndex + 1].id);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }
               }}
             />
           </div>
 
-          {/* Right Column: Sticky Answer Sheet (答题卡) */}
-          <aside className="lg:col-span-4 lg:sticky lg:top-20 space-y-3.5">
-            {mode === 'topic' ? (
-              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 space-y-3.5">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">题库答题卡</h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      当前筛选 {filteredTopicQuestions.length} 题 · 已自评 {topicCompletedCount} 题
-                    </p>
-                  </div>
-                  <span className="text-xs font-mono font-bold text-indigo-900 bg-indigo-50 px-2 py-1 rounded-lg">
-                    {filteredTopicQuestions.length > 0
-                      ? `${Math.round((topicCompletedCount / filteredTopicQuestions.length) * 100)}%`
-                      : '0%'}
-                  </span>
-                </div>
-
-                {/* Teacher-grouped numbered tiles */}
-                <div className="space-y-3 max-h-[54vh] overflow-y-auto pr-1">
-                  {topicNavigatorGroups.map(({ teacher, items }) => (
-                    <div key={teacher.id} className="space-y-1.5">
-                      <div className="text-[11px] font-bold text-slate-600 flex items-center justify-between">
-                        <span>{teacher.nameZh}</span>
-                        <span className="font-mono text-slate-400">{items.length}题</span>
-                      </div>
-                      <div className="grid grid-cols-5 gap-1.5">
-                        {items.map(({ question: q, num }) => {
-                          const isActive = q.id === activeQuestion.id;
-                          const isDone = completedSet.has(q.id);
-                          const hasDraft = (drafts[q.id] ?? '').trim().length > 0;
-                          const dotCls = IMPORTANCE_META[q.importance].dotClass;
-
-                          let btnCls =
-                            q.importance === 'core'
-                              ? 'bg-rose-50/70 text-slate-800 border-rose-200 hover:border-rose-400'
-                              : q.importance === 'high'
-                                ? 'bg-sky-50/70 text-slate-800 border-sky-200 hover:border-sky-400'
-                                : 'bg-white text-slate-800 border-slate-200 hover:border-slate-400';
-
-                          if (isActive) {
-                            btnCls =
-                              'bg-[#1E3A5F] text-white border-[#1E3A5F] ring-2 ring-indigo-300 font-bold';
-                          } else if (isDone) {
-                            btnCls =
-                              'bg-emerald-50 text-emerald-800 border-emerald-300 hover:border-emerald-500 font-semibold';
-                          } else if (hasDraft) {
-                            btnCls =
-                              'bg-amber-50 text-amber-800 border-amber-300 hover:border-amber-500 font-semibold';
-                          }
-
-                          return (
-                            <button
-                              key={q.id}
-                              type="button"
-                              onClick={() => setActiveTopicQuestionId(q.id)}
-                              title={`${q.promptZh} (${q.suggestedScore}分)`}
-                              className={`relative h-9 rounded-lg border text-xs font-mono transition-all cursor-pointer flex items-center justify-center ${btnCls}`}
-                            >
-                              <span>{num}</span>
-                              <span
-                                className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${
-                                  isActive ? 'bg-white' : dotCls
-                                }`}
-                              />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Legend */}
-                <div className="pt-2.5 border-t border-slate-100 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-slate-500">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded bg-[#1E3A5F]" /> 当前题
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded bg-emerald-100 border border-emerald-400" />{' '}
-                    已自评
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded bg-amber-100 border border-amber-400" />{' '}
-                    有草稿
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" /> 核心必背
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-sky-600" /> 课件高频
-                  </span>
-                </div>
-              </div>
-            ) : (
-              /* Mock Exam Navigator */
-              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 space-y-3.5">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">模拟卷 10 题答题卡</h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      总分 {mockMaxScore} 分 · 已自评 {mockEarnedScore} 分
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-bold text-slate-700 flex items-center justify-between">
-                      <span>I. 简答题 ({mockBriefQuestions.length} 题)</span>
-                      <span className="font-mono text-slate-500">
-                        {mockBriefQuestions.reduce((s, q) => s + q.suggestedScore, 0)}分
-                      </span>
-                    </div>
-                    <div className="space-y-1.5">
-                      {mockBriefQuestions.map((q, idx) => {
-                        const isActive = q.id === activeQuestion.id;
-                        const isDone = completedSet.has(q.id);
-                        const score = getRubricScore(q);
-                        return (
-                          <button
-                            key={q.id}
-                            type="button"
-                            onClick={() => setActiveMockQuestionId(q.id)}
-                            className={`w-full px-2.5 py-2 rounded-xl border text-left text-xs transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                              isActive
-                                ? 'bg-[#1E3A5F] text-white border-[#1E3A5F] shadow-xs'
-                                : getImportanceCardClass(q.importance)
-                            }`}
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className={`font-mono font-bold px-1.5 py-0.5 rounded text-[11px] shrink-0 ${
-                                  isActive
-                                    ? 'bg-white/20 text-white'
-                                    : 'bg-slate-900 text-white'
-                                }`}
-                              >
-                                I.{idx + 1}
-                              </span>
-                              <span className="truncate font-medium">
-                                {teacherMap.get(q.teacherId)?.code} · {q.promptZh}
-                              </span>
-                            </div>
-                            <span
-                              className={`text-[11px] font-mono shrink-0 ${
-                                isActive
-                                  ? 'text-slate-100'
-                                  : isDone
-                                    ? 'text-emerald-700 font-semibold'
-                                    : 'text-slate-500'
-                              }`}
-                            >
-                              {isDone ? `${score}/${q.suggestedScore}` : `${q.suggestedScore}分`}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-bold text-indigo-900 flex items-center justify-between">
-                      <span>II. 论述题 ({mockDetailedQuestions.length} 题)</span>
-                      <span className="font-mono text-slate-500">
-                        {mockDetailedQuestions.reduce((s, q) => s + q.suggestedScore, 0)}分
-                      </span>
-                    </div>
-                    <div className="space-y-1.5">
-                      {mockDetailedQuestions.map((q, idx) => {
-                        const isActive = q.id === activeQuestion.id;
-                        const isDone = completedSet.has(q.id);
-                        const score = getRubricScore(q);
-                        return (
-                          <button
-                            key={q.id}
-                            type="button"
-                            onClick={() => setActiveMockQuestionId(q.id)}
-                            className={`w-full px-2.5 py-2 rounded-xl border text-left text-xs transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                              isActive
-                                ? 'bg-[#1E3A5F] text-white border-[#1E3A5F] shadow-xs'
-                                : getImportanceCardClass(q.importance)
-                            }`}
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className={`font-mono font-bold px-1.5 py-0.5 rounded text-[11px] shrink-0 ${
-                                  isActive
-                                    ? 'bg-white/20 text-white'
-                                    : 'bg-slate-900 text-white'
-                                }`}
-                              >
-                                II.{idx + 1}
-                              </span>
-                              <span className="truncate font-medium">
-                                {teacherMap.get(q.teacherId)?.code} · {q.promptZh}
-                              </span>
-                            </div>
-                            <span
-                              className={`text-[11px] font-mono shrink-0 ${
-                                isActive
-                                  ? 'text-slate-100'
-                                  : isDone
-                                    ? 'text-emerald-700 font-semibold'
-                                    : 'text-slate-500'
-                              }`}
-                            >
-                              {isDone ? `${score}/${q.suggestedScore}` : `${q.suggestedScore}分`}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+          {/* Right Column: Desktop Sticky Answer Sheet (答题卡) */}
+          <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-20 space-y-3.5">
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4">
+              {renderNavigatorContent(false)}
+            </div>
           </aside>
+
+          {/* Mobile Slide-Up Bottom Sheet 答题卡 Drawer */}
+          {mobileSheetOpen && (
+            <div
+              className="fixed inset-0 z-50 lg:hidden bg-slate-900/50 backdrop-blur-xs flex items-end"
+              onClick={() => setMobileSheetOpen(false)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="答题卡"
+                className="w-full max-h-[78vh] flex flex-col bg-white rounded-t-3xl shadow-2xl overflow-hidden pb-[env(safe-area-inset-bottom)]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50/90 shrink-0">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      {mode === 'topic' ? '题库答题卡' : '模拟卷 10 题答题卡'}
+                    </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {mode === 'topic'
+                        ? `当前筛选 ${filteredTopicQuestions.length} 题 · 已自评 ${topicCompletedCount} 题`
+                        : `总分 ${mockMaxScore} 分 · 已自评 ${mockEarnedScore} 分`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMobileSheetOpen(false)}
+                    className="p-2 rounded-xl text-slate-500 hover:bg-slate-200/70 cursor-pointer"
+                    aria-label="关闭答题卡"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="overflow-y-auto p-4">
+                  {renderNavigatorContent(true)}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -759,6 +908,7 @@ interface ActiveQuestionCardProps {
   onToggleRubricItem: (rubricId: string) => void;
   onMarkCompleted: (completed: boolean) => void;
   onJumpToKnowledge: (knowledgeId: string) => void;
+  onOpenMobileSheet: () => void;
   hasPrev: boolean;
   hasNext: boolean;
   onPrev: () => void;
@@ -777,6 +927,7 @@ const ActiveQuestionCard: React.FC<ActiveQuestionCardProps> = ({
   onToggleRubricItem,
   onMarkCompleted,
   onJumpToKnowledge,
+  onOpenMobileSheet,
   hasPrev,
   hasNext,
   onPrev,
@@ -832,7 +983,7 @@ const ActiveQuestionCard: React.FC<ActiveQuestionCardProps> = ({
       className={`rounded-2xl border shadow-xs overflow-hidden ${getImportanceCardClass(question.importance)}`}
     >
       {/* Question Header */}
-      <div className="px-5 py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+      <div className="px-3.5 py-3 sm:px-5 sm:py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="px-2.5 py-0.5 rounded-md bg-slate-900 text-white font-bold font-mono">
             {indexLabel}
@@ -855,7 +1006,7 @@ const ActiveQuestionCard: React.FC<ActiveQuestionCardProps> = ({
       </div>
 
       {/* Question Body */}
-      <div className="bg-white/95 p-5 space-y-4">
+      <div className="bg-white/95 p-3.5 sm:p-5 space-y-4">
         <div className="space-y-2">
           <p className="text-base sm:text-lg font-academic text-slate-900 font-semibold leading-relaxed whitespace-pre-line">
             {question.promptEn}
@@ -895,7 +1046,7 @@ const ActiveQuestionCard: React.FC<ActiveQuestionCardProps> = ({
           </div>
 
           <textarea
-            rows={question.wordTarget ? 6 : 6}
+            rows={5}
             value={draft}
             onChange={(e) => onSaveDraft(e.target.value)}
             placeholder={
@@ -903,17 +1054,17 @@ const ActiveQuestionCard: React.FC<ActiveQuestionCardProps> = ({
                 ? '在此键入约 150 词英文短文（实时统计词数）…'
                 : '在此输入你的英文或双语答题要点草稿，随后点击下方查看参考答案与采分点进行自评…'
             }
-            className="w-full p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white text-sm text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
+            className="w-full p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white text-base sm:text-sm text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400"
           />
         </div>
 
         {/* Action Row */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setShowAnswer((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1E3A5F] hover:bg-indigo-900 text-white text-xs font-semibold cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-[#1E3A5F] hover:bg-indigo-900 text-white text-xs font-semibold cursor-pointer"
             >
               {showAnswer ? (
                 <>
@@ -1000,7 +1151,7 @@ const ActiveQuestionCard: React.FC<ActiveQuestionCardProps> = ({
                   return (
                     <label
                       key={r.id}
-                      className="flex items-start gap-2 p-2 rounded-lg bg-white/90 border border-emerald-100 hover:border-emerald-300 cursor-pointer text-xs sm:text-sm"
+                      className="flex items-start gap-2.5 p-2.5 sm:p-2 rounded-lg bg-white/90 border border-emerald-100 hover:border-emerald-300 cursor-pointer text-xs sm:text-sm"
                     >
                       <input
                         type="checkbox"
@@ -1028,13 +1179,13 @@ const ActiveQuestionCard: React.FC<ActiveQuestionCardProps> = ({
           </div>
         )}
 
-        {/* Bottom Prev / Next Bar */}
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+        {/* Bottom Prev / Sheet / Next Bar */}
+        <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
           <button
             type="button"
             disabled={!hasPrev}
             onClick={onPrev}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:border-slate-300 text-xs font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            className="inline-flex items-center gap-1 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-white hover:border-slate-300 text-xs font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>上一题</span>
@@ -1042,9 +1193,18 @@ const ActiveQuestionCard: React.FC<ActiveQuestionCardProps> = ({
 
           <button
             type="button"
+            onClick={onOpenMobileSheet}
+            className="lg:hidden inline-flex items-center gap-1 px-3 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-900 text-xs font-semibold cursor-pointer"
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>答题卡</span>
+          </button>
+
+          <button
+            type="button"
             disabled={!hasNext}
             onClick={onNext}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1E3A5F] hover:bg-indigo-900 text-white text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            className="inline-flex items-center gap-1 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl bg-[#1E3A5F] hover:bg-indigo-900 text-white text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             <span>下一题</span>
             <ChevronRight className="w-4 h-4" />

@@ -52,7 +52,7 @@ export const ImportanceLegendBar: React.FC<{
       <button
         type="button"
         onClick={() => onSelectTier('all')}
-        className={`px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
+        className={`px-2.5 py-1.5 sm:py-1 rounded-lg border transition-colors cursor-pointer ${
           selectedTier === 'all'
             ? 'bg-slate-800 text-white border-slate-800'
             : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
@@ -69,7 +69,7 @@ export const ImportanceLegendBar: React.FC<{
             type="button"
             onClick={() => onSelectTier(tier)}
             title={meta.description}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-1 rounded-lg border transition-all cursor-pointer ${
               active
                 ? `${meta.badgeClass} ring-2 ring-offset-1 ring-slate-400 font-semibold`
                 : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
@@ -121,7 +121,7 @@ export const CitationList: React.FC<{ citations: SlideCitation[]; compact?: bool
       {citations.map((c, idx) => (
         <div
           key={`${c.file}-${idx}`}
-          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200/90 text-xs"
+          className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 sm:px-3 rounded-lg bg-slate-50 border border-slate-200/90 text-xs min-w-0"
         >
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <FileText className="w-3.5 h-3.5 text-indigo-700 shrink-0" />

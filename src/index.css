@@ -9,12 +9,32 @@
     --accent-amber: #B45309;
   }
 
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   body {
     font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
     background-color: #F8F7F4;
     color: #1F2937;
     -webkit-font-smoothing: antialiased;
   }
+
+  button,
+  a,
+  label {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .font-academic {
