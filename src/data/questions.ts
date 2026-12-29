@@ -1,6 +1,7 @@
 import type { PracticeQuestion } from '../types';
+import { KEYWORD_CHAINS } from './keywordChains';
 
-export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
+const RAW_PRACTICE_QUESTIONS: Array<Omit<PracticeQuestion, 'keywordChain'>> = [
   // =========================================================
   // Teacher 1: Phonetics & Phonology (4 Candidate Questions)
   // =========================================================
@@ -660,7 +661,7 @@ export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
     id: 'q-t5-soc2',
     teacherId: 't5-chu',
     branchId: 'sociolinguistics',
-    importance: 'high',
+    importance: 'core',
     sourceLabel: '考纲重点 6',
     examSection: 'I. 简答题 (Brief Answer)',
     questionTypes: ['简答题'],
@@ -685,7 +686,7 @@ export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
     id: 'q-t5-soc3',
     teacherId: 't5-chu',
     branchId: 'sociolinguistics',
-    importance: 'high',
+    importance: 'core',
     sourceLabel: '考纲重点 7',
     examSection: 'I. 简答题 (Brief Answer)',
     questionTypes: ['简答题'],
@@ -735,7 +736,7 @@ export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
     id: 'q-t5-soc5',
     teacherId: 't5-chu',
     branchId: 'sociolinguistics',
-    importance: 'high',
+    importance: 'core',
     sourceLabel: '考纲重点 9',
     examSection: 'I. 简答题 (Brief Answer)',
     questionTypes: ['简答题'],
@@ -844,7 +845,7 @@ export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
     id: 'q-t5-prag4',
     teacherId: 't5-chu',
     branchId: 'pragmatics',
-    importance: 'high',
+    importance: 'core',
     sourceLabel: '考纲重点 12 · 拓展分析',
     examSection: 'II. 论述题 (Detailed Answer)',
     questionTypes: ['实例分析', '论述题'],
@@ -875,7 +876,7 @@ export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
     id: 'q-t5-cog1',
     teacherId: 't5-chu',
     branchId: 'cognitive',
-    importance: 'high',
+    importance: 'core',
     sourceLabel: '考纲重点 13',
     examSection: 'I. 简答题 (Brief Answer)',
     questionTypes: ['简答题'],
@@ -899,7 +900,7 @@ export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
     id: 'q-t5-cog2',
     teacherId: 't5-chu',
     branchId: 'cognitive',
-    importance: 'high',
+    importance: 'core',
     sourceLabel: '考纲重点 14',
     examSection: 'I. 简答题 (Brief Answer)',
     questionTypes: ['简答题', '论述题'],
@@ -948,3 +949,8 @@ export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
     pitfalls: '项数高达 9 项，考试容易漏掉其中 1–2 项（尤其是 Comparison 或 Conceptual Blending）或把 Metaphor 与 Metonymy 的“跨域 vs 同域”区分写模糊。',
   },
 ];
+
+export const PRACTICE_QUESTIONS: PracticeQuestion[] = RAW_PRACTICE_QUESTIONS.map((q) => ({
+  ...q,
+  keywordChain: KEYWORD_CHAINS[q.id] ?? [],
+}));

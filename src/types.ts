@@ -67,6 +67,12 @@ export interface RubricItem {
   weight: number;
 }
 
+export interface KeywordChainStep {
+  label: string;
+  keywordsEn: string;
+  logicZh: string;
+}
+
 export interface PracticeQuestion {
   id: string;
   teacherId: TeacherId;
@@ -86,6 +92,7 @@ export interface PracticeQuestion {
   promptZh: string;
   citations: SlideCitation[];
   relatedKnowledgeIds: string[];
+  keywordChain: KeywordChainStep[];
   modelAnswerEn: string;
   modelAnswerZh: string;
   rubric: RubricItem[];

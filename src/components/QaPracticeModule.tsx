@@ -12,6 +12,7 @@ import {
   Eraser,
   FileCheck2,
   LayoutGrid,
+  Link2,
   Shuffle,
   SlidersHorizontal,
   X,
@@ -1111,6 +1112,47 @@ const ActiveQuestionCard: React.FC<ActiveQuestionCardProps> = ({
         {/* Collapsible Model Answer & Rubric */}
         {showAnswer && (
           <div className="pt-3 border-t border-slate-200 space-y-4">
+            {/* Dedicated Keyword-Chain Quick-Recall Answer */}
+            {question.keywordChain.length > 0 && (
+              <div className="p-4 rounded-xl bg-amber-50/75 border border-amber-200/90 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-950">
+                    <Link2 className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                    <span>关键词串连速记版 (Keyword-Chain Answer)</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-amber-100/90 text-amber-900 text-[11px] font-medium">
+                    踩分关键词逻辑链 · 串词即成句
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {question.keywordChain.map((step, sIdx) => (
+                    <div
+                      key={`${question.id}-kc-${sIdx}`}
+                      className="rounded-lg bg-white/90 border border-amber-200/75 px-3 py-2.5 space-y-1 min-w-0"
+                    >
+                      <span className="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[11px] font-bold">
+                        {step.label}
+                      </span>
+                      <p className="text-sm text-slate-900 font-academic leading-relaxed break-words">
+                        {step.keywordsEn.split(' → ').map((part, pIdx, arr) => (
+                          <React.Fragment key={pIdx}>
+                            <span>{part}</span>
+                            {pIdx < arr.length - 1 && (
+                              <span className="text-amber-700 font-bold mx-1">→</span>
+                            )}
+                          </React.Fragment>
+                        ))}
+                      </p>
+                      <p className="text-xs text-slate-600 leading-relaxed break-words">
+                        {step.logicZh}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 gap-3.5">
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
